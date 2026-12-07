@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Publisher · Baliraja Academy</title><link rel="stylesheet" href="style.css"><style>
+body{padding:clamp(16px,5vw,64px)}.publisher{max-width:670px;margin:auto}.publisher header{margin:26px 0}.publisher h1{margin:6px 0;font-size:clamp(29px,5vw,43px)}.publisher h2{font-size:18px}.mode{display:flex;gap:12px;flex-wrap:wrap}.mode label{border:1px solid #dcd9e7;padding:13px;border-radius:10px;cursor:pointer;flex:1;min-width:145px}.mode label:has(:checked){background:#f0edfc;border-color:#7762bd}.publisher .panel{padding:22px}.publisher input[type=datetime-local]{padding:8px;border:1px solid #bbb6ca;border-radius:6px;font:inherit}.publisher .primary{display:inline-block;text-decoration:none;padding:11px 16px}.publisher li{margin:8px 0}.publisher small{display:block;color:#626279}.publisher .error{color:#903c37}.publisher textarea{width:100%;min-height:70px;padding:9px;font:inherit;box-sizing:border-box}.publisher input{accent-color:#6853d1}.publisher a{line-height:1.4}
+</style></head><body><article class="publisher"><a href="./#agents">← Agent directory</a><header><small>Baliraja Academy · Facebook + Instagram</small><h1>Publisher</h1></header>
+<section class="panel"><h2>When should this go out?</h2><div class="mode"><label><input type="radio" name="mode" value="now" checked> Post now</label><label><input type="radio" name="mode" value="schedule"> Schedule for later</label></div><p id="timeRow" hidden><label>Publication time (IST)<br><input id="when" type="datetime-local"></label></p>
+<p id="localLink"><a href="http://127.0.0.1:8765/publisher.html" target="_blank" rel="noopener noreferrer">Open private Publisher on this Mac ↗</a><small>Submit directly with a media URL and your configured Metricool API access.</small></p><div id="privatePublish" hidden><h2>Submit to Facebook and Instagram</h2><form id="directForm">
+<label>Media type <select id="kind"><option value="POST">Image post</option><option value="REEL">Video reel</option></select></label>
+<p><label>Public HTTPS media URL<br><input type="url" id="mediaURL" required placeholder="https://" style="width:100%;padding:8px"></label></p>
+<label>Approved caption<textarea id="caption" required></textarea></label><p><button class="button primary" id="submitBoth"></button></p></form><p role="status" id="receipt"></p></div>
+<h2>Upload a file in Metricool</h2><ol><li>Open the academy planner and choose <strong>Create post</strong>.</li><li>Select <strong>Facebook</strong> and <strong>Instagram</strong>. Add your image or video and caption. For a reel, choose Reel on both networks.</li><li id="lastStep"></li></ol>
+<a class="button primary" id="openPlanner" href="https://app.metricool.com/planner/calendar?blogId=8455254" target="_blank" rel="noopener noreferrer">Open academy planner ↗</a><p class="error" role="status" id="message"></p></section>
+<section class="panel"><h2>Use the Publisher agent in chat</h2><p class="info">Copy the request, paste it in the academy project chat, and attach the media and exact caption.</p><textarea id="request" readonly aria-label="Publisher request"></textarea><p><button class="button" id="copy">Copy publishing request</button></p></section></article>
+<script>
+const byId=id=>document.getElementById(id);
+const modes=document.querySelectorAll('input[name="mode"]');
+const timing=byId('when');
+function scheduled(){return modes[1].checked}
+function update(){
+ const later=scheduled();
+ byId('timeRow').hidden=!later;
+ byId('localLink').querySelector('a').hash=later?'schedule':'now';
+ byId('submitBoth').textContent=later?'Schedule on both accounts':'Post now on both accounts';
+ const planned=timing.value.replace('T',' ');
+ byId('lastStep').textContent=later?'Set '+(planned?planned+' IST':'the intended date and time')+' in the editor, verify its time zone, then choose Schedule.':'Open the menu beside Schedule, choose Publish now, then confirm in the editor.';
+ byId('request').value=(later?'Schedule the attached media for '+(planned?planned+' IST':'[date and time in IST]'):'Publish the attached media now')+' on BOTH Baliraja Academy Instagram and Facebook with the supplied caption. Return the status for each platform.';
+ byId('message').textContent='';
+}
+function validTime(){
+ if(!scheduled())return true;
+ if(!timing.value || !(Date.parse(timing.value+':00+05:30')>Date.now())){
+ byId('message').textContent='Choose a future date and time in IST.';timing.focus();return false}
+ return true;
+}
+modes.forEach(m=>m.addEventListener('change',update));timing.addEventListener('input',update);
+byId('openPlanner').addEventListener('click',e=>{if(!validTime())e.preventDefault()});
+byId('copy').addEventListener('click',async()=>{if(!validTime())return;try{await navigator.clipboard.writeText(byId('request').value);byId('message').textContent='Publishing request copied.'}catch{byId('request').select();byId('message').textContent='Copy the selected request.'}});
+if(location.hostname==='127.0.0.1'){
+ byId('localLink').hidden=true;byId('privatePublish').hidden=false;
+ byId('directForm').addEventListener('submit',async e=>{
+   e.preventDefault();if(!validTime())return;
+   const send=byId('submitBoth'),receipt=byId('receipt');
+   send.disabled=true;receipt.textContent='Submitting to Metricool…';
+   try{
+     const body={mode:scheduled()?'schedule':'now',at:scheduled()?timing.value+':00+05:30':null,kind:byId('kind').value,url:byId('mediaURL').value,caption:byId('caption').value};
+     const response=await fetch('/api/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+     const value=await response.json();
+     receipt.textContent=[value.message,...Object.entries(value.states||{}).map(([p,s])=>p+' · '+s),value.reference?'Reference '+value.reference:''].filter(Boolean).join('  ');
+   }catch{receipt.textContent='Response unavailable. Verify delivery in the planner before trying again.'}
+   finally{send.disabled=false}
+ })
+}
+if(location.hash==='#schedule')modes[1].checked=true;
+update();
+</script></body></html>
